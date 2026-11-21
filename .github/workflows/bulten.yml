@@ -1,0 +1,31 @@
+name: Bulten guncelle
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      hepsi:
+        description: "Dün ve yarını da hemen yenile (1 = evet)"
+        required: false
+        default: "1"
+
+concurrency:
+  group: bulten
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --omit=dev
+      - run: node bulten.js
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          HEPSINI_YENILE: ${{ github.event.inputs.hepsi }}
