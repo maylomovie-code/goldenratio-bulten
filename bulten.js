@@ -6,13 +6,16 @@
  *   API_FOOTBALL_KEY          API-Football anahtarı
  *   FIREBASE_SERVICE_ACCOUNT  Firebase hizmet hesabı JSON dosyasının tamamı
  *
+ * Bülten 7 gün kapsar (bugün −3 … +3).
  * İstek bütçesi (ücretsiz plan, günde 100): bugün her çalışmada (30 dk) = 48,
- * dün/yarın belge 6 saatten eskiyse ≈ 8  →  günde ≈ 56 istek.
+ * dün/yarın 6 saatte bir ≈ 8, diğer 4 gün 12 saatte bir ≈ 8  →  günde ≈ 64 istek.
  */
 const admin = require("firebase-admin");
 
 const SAAT_DILIMI = "Europe/Istanbul";
-const YAN_GUN_YENILEME_MS = 6 * 60 * 60 * 1000;
+const GUN_ARALIGI = [-3, -2, -1, 1, 2, 3]; // bugün dışındaki günler
+const SAAT_MS = 60 * 60 * 1000;
+const yenilemeSuresi = (fark) => (Math.abs(fark) === 1 ? 6 : 12) * SAAT_MS;
 
 // API-Football lig kimlikleri; sıra bültendeki sırayı belirler.
 // Firestore'da sistem/bulten belgesine { ligler: [203, 39, ...] } yazarak değiştirilebilir.
@@ -101,21 +104,22 @@ async function gunuGuncelle(gun, ligler) {
   console.log(`bulten/${gun}: ${maclar.length} maç yazıldı (API'den gelen toplam ${ham.length})`);
 }
 
-async function eskiMi(gun) {
+async function eskiMi(gun, sure) {
   const belge = await db.collection("bulten").doc(gun).get();
   const t = belge.exists ? belge.get("guncellendi") : null;
-  return !t || Date.now() - t.toMillis() > YAN_GUN_YENILEME_MS;
+  return !t || Date.now() - t.toMillis() > sure;
 }
 
 (async () => {
   const ligler = await ligleriAl();
   const simdi = Date.now();
   const bugun = gunAnahtari(new Date(simdi));
-  const dun = gunAnahtari(new Date(simdi - 864e5));
-  const yarin = gunAnahtari(new Date(simdi + 864e5));
   await gunuGuncelle(bugun, ligler);
-  for (const gun of [dun, yarin]) {
-    if (process.env.HEPSINI_YENILE === "1" || (await eskiMi(gun))) await gunuGuncelle(gun, ligler);
+  for (const fark of GUN_ARALIGI) {
+    const gun = gunAnahtari(new Date(simdi + fark * 864e5));
+    if (process.env.HEPSINI_YENILE === "1" || (await eskiMi(gun, yenilemeSuresi(fark)))) {
+      await gunuGuncelle(gun, ligler);
+    }
   }
 })().catch((e) => {
   console.error(e);
