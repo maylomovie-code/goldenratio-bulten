@@ -6,14 +6,15 @@
  *   API_FOOTBALL_KEY          API-Football anahtarı
  *   FIREBASE_SERVICE_ACCOUNT  Firebase hizmet hesabı JSON dosyasının tamamı
  *
- * Bülten 7 gün kapsar (bugün −3 … +3).
- * İstek bütçesi (ücretsiz plan, günde 100): bugün her çalışmada (30 dk) = 48,
- * dün/yarın 6 saatte bir ≈ 8, diğer 4 gün 12 saatte bir ≈ 8  →  günde ≈ 64 istek.
+ * Ücretsiz plan yalnızca dün–bugün–yarın tarihlerine izin verir. Daha eski günler,
+ * "dün" iken yazılan belgelerden (arşiv) gösterilir; uygulama bugün −3 … +1 aralığını gösterir.
+ * Ücretli plana geçilirse GUN_ARALIGI'na 2, 3 eklenip uygulamada _sonGun büyütülebilir.
+ * İstek bütçesi (günde 100): bugün her 30 dk = 48, dün/yarın 6 saatte bir ≈ 8  →  günde ≈ 56.
  */
 const admin = require("firebase-admin");
 
 const SAAT_DILIMI = "Europe/Istanbul";
-const GUN_ARALIGI = [-3, -2, -1, 1, 2, 3]; // bugün dışındaki günler
+const GUN_ARALIGI = [-1, 1]; // bugün dışında API'den yenilenen günler
 const SAAT_MS = 60 * 60 * 1000;
 const yenilemeSuresi = (fark) => (Math.abs(fark) === 1 ? 6 : 12) * SAAT_MS;
 
@@ -118,7 +119,11 @@ async function eskiMi(gun, sure) {
   for (const fark of GUN_ARALIGI) {
     const gun = gunAnahtari(new Date(simdi + fark * 864e5));
     if (process.env.HEPSINI_YENILE === "1" || (await eskiMi(gun, yenilemeSuresi(fark)))) {
-      await gunuGuncelle(gun, ligler);
+      try {
+        await gunuGuncelle(gun, ligler);
+      } catch (e) {
+        console.warn(`bulten/${gun} atlandı:`, e.message);
+      }
     }
   }
 })().catch((e) => {
