@@ -18,7 +18,8 @@ const SAAT_MS = 60 * 60 * 1000;
 const yenilemeSuresi = (fark) => (Math.abs(fark) === 1 ? 3 : 8) * SAAT_MS;
 const API = "https://sportscore.com/api/v1/fixtures/";
 const KAYNAK = "goldenratiotips";
-const AYNI_ANDA = 4; // aynı anda en fazla istek
+const AYNI_ANDA = 2; // aynı anda en fazla istek (SportScore hız sınırı)
+const ARALIK_MS = 300; // her istekten sonra bekleme
 
 // SportScore lig kısa adları; sıra bültendeki sırayı belirler.
 // Firestore'da sistem/bulten belgesine { ligSluglari: ["turkish-super-league", ...] } yazarak değiştirilebilir.
@@ -126,8 +127,8 @@ function sadelestir(m, slug) {
 async function istek(utcGun, slug, deneme = 0) {
   const url = `${API}?sport=football&date=${utcGun}&competition=${encodeURIComponent(slug)}&limit=200&src=${KAYNAK}`;
   const yanit = await fetch(url, { headers: { Accept: "application/json" } });
-  if ((yanit.status === 429 || yanit.status >= 500) && deneme < 2) {
-    await new Promise((r) => setTimeout(r, 1500 * (deneme + 1)));
+  if ((yanit.status === 429 || yanit.status >= 500) && deneme < 4) {
+    await new Promise((r) => setTimeout(r, 2000 * 2 ** deneme)); // 2, 4, 8, 16 sn
     return istek(utcGun, slug, deneme + 1);
   }
   if (!yanit.ok) throw new Error(`SportScore HTTP ${yanit.status} (${slug} ${utcGun})`);
@@ -147,6 +148,7 @@ async function sinirliCalistir(isler) {
       } catch (e) {
         sonuc[i] = { ok: false, hata: e };
       }
+      await new Promise((r) => setTimeout(r, ARALIK_MS));
     }
   }
   await Promise.all(Array.from({ length: AYNI_ANDA }, isci));
