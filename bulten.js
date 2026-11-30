@@ -108,10 +108,12 @@ function sadelestir(m, slug) {
   const canli = m.status === "live";
   return {
     id: sayiKimlik(kod),
+    kod, // SportScore maç kodu (uygulama canlı skoru bununla eşleştirir)
     ts: Math.floor(Date.parse(m.time) / 1000),
     durum,
     dk: canli && durum !== "HT" ? skor(m.live_minute) : null,
     ligId: sayiKimlik(slug),
+    ligSlug: slug,
     lig: m.competition || slug,
     ligLogo: m.competition_logo || "",
     ulke: m.country || "",
